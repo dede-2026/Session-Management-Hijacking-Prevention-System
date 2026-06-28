@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login — Session Mgmt System</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 2.5rem;
+      width: 100%;
+      max-width: 400px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+    }
+    .logo { text-align: center; margin-bottom: 1.5rem; }
+    .logo .icon { font-size: 2.5rem; }
+    .logo h1 { font-size: 1.25rem; font-weight: 700; margin-top: 0.5rem; color: #f1f5f9; }
+    .logo p { font-size: 0.8rem; color: #64748b; margin-top: 0.25rem; }
+    .form-group { margin-bottom: 1rem; }
+    label { display: block; font-size: 0.85rem; color: #94a3b8; margin-bottom: 0.4rem; }
+    input {
+      width: 100%;
+      padding: 0.65rem 0.9rem;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      color: #e2e8f0;
+      font-size: 0.95rem;
+      transition: border-color 0.2s;
+    }
+    input:focus { outline: none; border-color: #3b82f6; }
+    button {
+      width: 100%;
+      padding: 0.75rem;
+      background: #3b82f6;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 0.5rem;
+      transition: background 0.2s;
+    }
+    button:hover { background: #2563eb; }
+    .error {
+      background: #450a0a;
+      border: 1px solid #7f1d1d;
+      color: #fca5a5;
+      padding: 0.6rem 0.9rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      margin-bottom: 1rem;
+    }
+    .hint {
+      background: #0c1a2e;
+      border: 1px solid #1e3a5f;
+      border-radius: 8px;
+      padding: 0.75rem;
+      margin-top: 1.2rem;
+      font-size: 0.78rem;
+      color: #64748b;
+    }
+    .hint strong { color: #93c5fd; display: block; margin-bottom: 0.3rem; }
+    .error-label { color: #f87171; font-size: 0.78rem; margin-top: 0.25rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">
+      <div class="icon">🔐</div>
+      <h1>Session Security System</h1>
+      <p>Thesis Demonstration — Login</p>
+    </div>
+
+    {% if error %}
+    <div class="error">
+      ⚠️
+      {% if error == 'SESSION_EXPIRED' %} Your session expired (30 min idle timeout).
+      {% elif error == 'IP_MISMATCH' %} Session hijacking detected: IP address changed. Session destroyed.
+      {% elif error == 'UA_MISMATCH' %} Session hijacking detected: Browser fingerprint changed. Session destroyed.
+      {% elif error == 'SESSION_NOT_FOUND' %} Session not found. Please log in again.
+      {% else %} {{ error }}
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <form method="POST">
+      <div class="form-group">
+        <label for="username">Username</label>
+        <input type="text" id="username" name="username" placeholder="alice" autocomplete="username" required>
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" placeholder="••••••••" autocomplete="current-password" required>
+      </div>
+      <button type="submit">Sign In</button>
+    </form>
+
+    <div class="hint">
+      <strong>Demo Credentials</strong>
+      alice / password123 &nbsp;·&nbsp; <em>admin</em><br>
+      bob &nbsp;/ pass456 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; · &nbsp;<em>user</em>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — Session Security</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+    }
+    nav {
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      padding: 1rem 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    nav .brand { font-weight: 700; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem; }
+    nav .user-info { display: flex; align-items: center; gap: 1rem; font-size: 0.85rem; color: #94a3b8; }
+    nav .user-info strong { color: #e2e8f0; }
+    .logout-btn {
+      background: #dc2626; color: white; border: none;
+      padding: 0.4rem 0.9rem; border-radius: 6px; cursor: pointer;
+      font-size: 0.85rem; text-decoration: none;
+    }
+    .logout-btn:hover { background: #b91c1c; }
+    .main { padding: 2rem; max-width: 1200px; margin: 0 auto; }
+    h2 { font-size: 1rem; font-weight: 600; color: #94a3b8; text-transform: uppercase;
+         letter-spacing: 0.05em; margin-bottom: 1rem; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
+    @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 1.5rem;
+    }
+    .card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 1rem;
+               display: flex; align-items: center; gap: 0.5rem; }
+    .stat-row { display: flex; justify-content: space-between; align-items: center;
+                padding: 0.5rem 0; border-bottom: 1px solid #1e293b; }
+    .stat-row:last-child { border-bottom: none; }
+    .stat-label { font-size: 0.82rem; color: #64748b; }
+    .stat-value { font-size: 0.85rem; font-family: monospace; color: #93c5fd; }
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.6rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .badge-green { background: #14532d; color: #86efac; }
+    .badge-blue  { background: #1e3a5f; color: #93c5fd; }
+    .badge-red   { background: #450a0a; color: #fca5a5; }
+
+    /* Attack simulator */
+    .attack-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+    @media (max-width: 500px) { .attack-grid { grid-template-columns: 1fr; } }
+    .attack-btn {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 0.85rem;
+      cursor: pointer;
+      text-align: left;
+      color: #e2e8f0;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .attack-btn:hover { border-color: #ef4444; background: #1c0a0a; }
+    .attack-btn .atk-icon { font-size: 1.3rem; display: block; margin-bottom: 0.3rem; }
+    .attack-btn .atk-name { font-size: 0.85rem; font-weight: 600; }
+    .attack-btn .atk-desc { font-size: 0.75rem; color: #64748b; margin-top: 0.2rem; }
+    .result-box {
+      margin-top: 1rem;
+      padding: 0.85rem;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      display: none;
+    }
+    .result-blocked { background: #14532d; border: 1px solid #166534; color: #86efac; }
+    .result-info    { background: #1e3a5f; border: 1px solid #1e40af; color: #93c5fd; }
+
+    /* Token rotation */
+    .rotate-btn {
+      background: #1e40af;
+      border: none;
+      color: white;
+      padding: 0.6rem 1.2rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      transition: background 0.2s;
+      width: 100%;
+      margin-top: 0.75rem;
+    }
+    .rotate-btn:hover { background: #1d4ed8; }
+    .rotate-msg { margin-top: 0.5rem; font-size: 0.8rem; color: #86efac; display: none; }
+
+    /* Event log */
+    .event-log { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+    .event-log th {
+      text-align: left; padding: 0.5rem 0.75rem;
+      background: #0f172a; color: #64748b;
+      font-weight: 600; text-transform: uppercase; font-size: 0.72rem;
+      letter-spacing: 0.05em;
+    }
+    .event-log td { padding: 0.5rem 0.75rem; border-bottom: 1px solid #1e293b; }
+    .event-log tr:last-child td { border-bottom: none; }
+    .level-INFO    { color: #6ee7b7; }
+    .level-WARNING { color: #fde68a; }
+    .level-DANGER  { color: #fca5a5; }
+    .empty-log { color: #475569; text-align: center; padding: 2rem; font-style: italic; }
+
+    /* Active sessions */
+    .sessions-container { font-size: 0.82rem; }
+    .session-item {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 0.75rem;
+      margin-bottom: 0.5rem;
+    }
+    .session-item:last-child { margin-bottom: 0; }
+    .session-header { display: flex; justify-content: space-between; margin-bottom: 0.3rem; }
+    .session-user { font-weight: 600; color: #93c5fd; }
+    .session-detail { color: #64748b; font-size: 0.75rem; }
+
+    /* Defenses checklist */
+    .defense-list { list-style: none; }
+    .defense-list li {
+      padding: 0.4rem 0;
+      border-bottom: 1px solid #1e293b;
+      display: flex; align-items: center; gap: 0.5rem;
+      font-size: 0.85rem;
+    }
+    .defense-list li:last-child { border-bottom: none; }
+    .check { color: #4ade80; font-size: 1rem; }
+  </style>
+</head>
+<body>
+  <nav>
+    <div class="brand">🔐 Session Security System</div>
+    <div class="user-info">
+      Logged in as <strong>{{ user }}</strong>
+      &nbsp;|&nbsp;
+      Session: <code style="color:#93c5fd">{{ session_id }}</code>
+      <a href="/logout" class="logout-btn">Logout</a>
+    </div>
+  </nav>
+
+  <div class="main">
+
+    <!-- Row 1: Session Info + Defenses -->
+    <div class="grid-2">
+
+      <!-- Session Details -->
+      <div class="card">
+        <h3>📋 Current Session</h3>
+        <div class="stat-row">
+          <span class="stat-label">Session ID</span>
+          <span class="stat-value">{{ session_id }}</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">User</span>
+          <span class="stat-value">{{ session_data.user }}</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Bound IP</span>
+          <span class="stat-value">{{ session_data.ip }}</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Fingerprint</span>
+          <span class="stat-value">{{ session_data.fp }}</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Token Rotations</span>
+          <span class="stat-value">{{ session_data.rotations }} times</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Status</span>
+          <span class="badge badge-green">✓ Valid</span>
+        </div>
+        <button class="rotate-btn" onclick="rotateToken()">🔄 Rotate Token Now</button>
+        <div class="rotate-msg" id="rotateMsg">✓ Token rotated — new session ID issued</div>
+      </div>
+
+      <!-- Active Defenses -->
+      <div class="card">
+        <h3>🛡️ Active Protections</h3>
+        <ul class="defense-list">
+          <li><span class="check">✓</span> IP Binding (session locked to client IP)</li>
+          <li><span class="check">✓</span> User-Agent Validation (browser fingerprint check)</li>
+          <li><span class="check">✓</span> CSRF Token Protection (per-session token)</li>
+          <li><span class="check">✓</span> HttpOnly Cookie (JS can't steal token)</li>
+          <li><span class="check">✓</span> SameSite=Lax (cross-site request restriction)</li>
+          <li><span class="check">✓</span> Session Token Rotation (replay prevention)</li>
+          <li><span class="check">✓</span> Idle Timeout (30 min auto-expiry)</li>
+          <li><span class="check">✓</span> Session Fixation Prevention (new token on login)</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Row 2: Attack Simulator + Active Sessions -->
+    <div class="grid-2">
+
+      <!-- Attack Simulator -->
+      <div class="card">
+        <h3>⚔️ Attack Simulator</h3>
+        <p style="font-size:0.8rem;color:#64748b;margin-bottom:1rem;">
+          Simulate common session hijacking attacks and see how each defense responds.
+        </p>
+        <div class="attack-grid">
+          <button class="attack-btn" onclick="simulate('ip_change')">
+            <span class="atk-icon">🌐</span>
+            <div class="atk-name">IP Hijack</div>
+            <div class="atk-desc">Attacker uses stolen cookie from different IP</div>
+          </button>
+          <button class="attack-btn" onclick="simulate('token_replay')">
+            <span class="atk-icon">♻️</span>
+            <div class="atk-name">Token Replay</div>
+            <div class="atk-desc">Reuse old token after it's been rotated</div>
+          </button>
+          <button class="attack-btn" onclick="simulate('csrf')">
+            <span class="atk-icon">🎭</span>
+            <div class="atk-name">CSRF Attack</div>
+            <div class="atk-desc">Cross-site forged request without CSRF token</div>
+          </button>
+          <button class="attack-btn" onclick="simulate('session_fixation')">
+            <span class="atk-icon">📌</span>
+            <div class="atk-name">Session Fixation</div>
+            <div class="atk-desc">Force victim to use attacker's known session ID</div>
+          </button>
+        </div>
+        <div class="result-box" id="attackResult"></div>
+      </div>
+
+      <!-- Active Sessions (admin only) -->
+      <div class="card">
+        <h3>👥 Active Sessions</h3>
+        <div class="sessions-container" id="sessionsContainer">
+          <div class="empty-log">Loading...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Security Event Log -->
+    <div class="card">
+      <h3>📜 Security Event Log <span style="font-size:0.75rem;color:#64748b;font-weight:400;">— live updates every 5s</span></h3>
+      <div style="overflow-x:auto;">
+        <table class="event-log">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Level</th>
+              <th>Type</th>
+              <th>Message</th>
+              <th>User</th>
+              <th>IP</th>
+            </tr>
+          </thead>
+          <tbody id="eventLog">
+            {% if events %}
+              {% for e in events %}
+              <tr>
+                <td style="color:#64748b;white-space:nowrap">{{ e.time[-8:] }}</td>
+                <td class="level-{{ e.level }}">{{ e.level }}</td>
+                <td style="font-family:monospace;font-size:0.75rem">{{ e.type }}</td>
+                <td>{{ e.message }}</td>
+                <td>{{ e.user }}</td>
+                <td style="font-family:monospace;color:#64748b">{{ e.ip }}</td>
+              </tr>
+              {% endfor %}
+            {% else %}
+              <tr><td colspan="6" class="empty-log">No events yet — log in, rotate a token, or simulate an attack.</td></tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+
+  <script>
+    // Read CSRF token from cookie
+    function getCsrf() {
+      const m = document.cookie.match(/csrf_token=([^;]+)/);
+      return m ? m[1] : '';
+    }
+
+    async function rotateToken() {
+      const res = await fetch('/api/rotate-token', {
+        method: 'POST',
+        headers: { 'X-CSRF-Token': getCsrf() }
+      });
+      const data = await res.json();
+      if (data.status === 'rotated') {
+        document.getElementById('rotateMsg').style.display = 'block';
+        setTimeout(() => document.getElementById('rotateMsg').style.display = 'none', 3000);
+        refreshEvents();
+      }
+    }
+
+    async function simulate(type) {
+      const res = await fetch('/api/simulate-attack', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrf() },
+        body: JSON.stringify({ type })
+      });
+      const data = await res.json();
+      const box = document.getElementById('attackResult');
+      box.style.display = 'block';
+      box.className = 'result-box result-blocked';
+      box.innerHTML = `
+        <strong>🛡️ ${data.result}</strong> — ${data.defense}<br>
+        <span style="opacity:0.8">${data.message}</span>
+      `;
+      refreshEvents();
+    }
+
+    async function refreshEvents() {
+      const res = await fetch('/api/events');
+      const events = await res.json();
+      const tbody = document.getElementById('eventLog');
+      if (!events.length) return;
+      tbody.innerHTML = events.slice(0, 20).map(e => `
+        <tr>
+          <td style="color:#64748b;white-space:nowrap">${e.time.slice(-8)}</td>
+          <td class="level-${e.level}">${e.level}</td>
+          <td style="font-family:monospace;font-size:0.75rem">${e.type}</td>
+          <td>${e.message}</td>
+          <td>${e.user}</td>
+          <td style="font-family:monospace;color:#64748b">${e.ip}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function refreshSessions() {
+      const res = await fetch('/api/sessions');
+      if (!res.ok) {
+        document.getElementById('sessionsContainer').innerHTML =
+          '<div class="empty-log">Visible to admin users only.</div>';
+        return;
+      }
+      const sessions = await res.json();
+      const keys = Object.keys(sessions);
+      if (!keys.length) {
+        document.getElementById('sessionsContainer').innerHTML =
+          '<div class="empty-log">No active sessions.</div>';
+        return;
+      }
+      document.getElementById('sessionsContainer').innerHTML = keys.map(k => {
+        const s = sessions[k];
+        return `
+          <div class="session-item">
+            <div class="session-header">
+              <span class="session-user">${s.user}</span>
+              <span class="badge badge-blue">ID: ${k}</span>
+            </div>
+            <div class="session-detail">IP: ${s.ip} &nbsp;·&nbsp; Created: ${s.created} &nbsp;·&nbsp; Active: ${s.last_active} &nbsp;·&nbsp; Rotations: ${s.rotations}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Initial load + polling
+    refreshSessions();
+    setInterval(() => { refreshEvents(); refreshSessions(); }, 5000);
+  </script>
+</body>
+</html>
