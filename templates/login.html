@@ -3,95 +3,91 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Login — Session Mgmt System</title>
+  <title>Login — Session Security System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:#0b1220; --surface:#111a2e;
+      --text:#e6edf7; --muted:#93a1bd;
+      --border:rgba(255,255,255,.08);
+      --accent:#6366f1; --accent-2:#818cf8;
+      --danger:#ef4444;
+      --radius-card:16px; --radius-ctrl:11px;
+      --shadow:0 10px 30px -12px rgba(0,0,0,.45);
+      --mono:ui-monospace,"JetBrains Mono",Menlo,monospace;
+    }
+    * { box-sizing:border-box; margin:0; padding:0; }
     body {
-      font-family: 'Segoe UI', system-ui, sans-serif;
-      background: #0f172a;
-      color: #e2e8f0;
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      font-family:'Inter',system-ui,sans-serif;
+      background:radial-gradient(1200px 600px at 50% -10%, #16223c 0%, var(--bg) 55%);
+      color:var(--text); min-height:100vh;
+      display:flex; align-items:center; justify-content:center; padding:1.5rem;
+      -webkit-font-smoothing:antialiased;
     }
     .card {
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 12px;
-      padding: 2.5rem;
-      width: 100%;
-      max-width: 400px;
-      box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+      background:var(--surface); border:1px solid var(--border);
+      border-radius:var(--radius-card); padding:2.25rem;
+      width:100%; max-width:400px; box-shadow:var(--shadow);
     }
-    .logo { text-align: center; margin-bottom: 1.5rem; }
-    .logo .icon { font-size: 2.5rem; }
-    .logo h1 { font-size: 1.25rem; font-weight: 700; margin-top: 0.5rem; color: #f1f5f9; }
-    .logo p { font-size: 0.8rem; color: #64748b; margin-top: 0.25rem; }
-    .form-group { margin-bottom: 1rem; }
-    label { display: block; font-size: 0.85rem; color: #94a3b8; margin-bottom: 0.4rem; }
+    @media (prefers-reduced-motion:no-preference){
+      .card{ animation:fade .3s ease both; }
+      @keyframes fade{ from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;} }
+    }
+    .logo { text-align:center; margin-bottom:1.75rem; }
+    .logo .mark { width:46px; height:46px; margin:0 auto .75rem; display:flex; align-items:center;
+      justify-content:center; border-radius:13px; background:rgba(99,102,241,.14); color:var(--accent-2); }
+    .logo h1 { font-size:1.2rem; font-weight:700; }
+    .logo p { font-size:.8rem; color:var(--muted); margin-top:.25rem; }
+    .form-group { margin-bottom:.9rem; }
+    label { display:block; font-size:.8rem; color:var(--muted); margin-bottom:.4rem; font-weight:500; }
     input {
-      width: 100%;
-      padding: 0.65rem 0.9rem;
-      background: #0f172a;
-      border: 1px solid #334155;
-      border-radius: 8px;
-      color: #e2e8f0;
-      font-size: 0.95rem;
-      transition: border-color 0.2s;
+      width:100%; padding:.65rem .9rem; background:var(--bg);
+      border:1px solid var(--border); border-radius:var(--radius-ctrl);
+      color:var(--text); font-size:.95rem; font-family:inherit;
+      transition:border-color .15s, box-shadow .15s;
     }
-    input:focus { outline: none; border-color: #3b82f6; }
+    input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(99,102,241,.25); }
     button {
-      width: 100%;
-      padding: 0.75rem;
-      background: #3b82f6;
-      color: white;
-      border: none;
-      border-radius: 8px;
-      font-size: 1rem;
-      font-weight: 600;
-      cursor: pointer;
-      margin-top: 0.5rem;
-      transition: background 0.2s;
+      width:100%; padding:.72rem; background:var(--accent); color:#fff; border:none;
+      border-radius:var(--radius-ctrl); font-size:.95rem; font-weight:600; font-family:inherit;
+      cursor:pointer; margin-top:.6rem; transition:filter .15s, transform .15s;
     }
-    button:hover { background: #2563eb; }
+    button:hover { filter:brightness(1.08); transform:translateY(-1px); }
+    button:active { transform:translateY(0); }
     .error {
-      background: #450a0a;
-      border: 1px solid #7f1d1d;
-      color: #fca5a5;
-      padding: 0.6rem 0.9rem;
-      border-radius: 8px;
-      font-size: 0.85rem;
-      margin-bottom: 1rem;
+      background:rgba(239,68,68,.12); border:1px solid rgba(239,68,68,.35);
+      color:#fca5a5; padding:.65rem .9rem; border-radius:var(--radius-ctrl);
+      font-size:.83rem; margin-bottom:1rem;
     }
     .hint {
-      background: #0c1a2e;
-      border: 1px solid #1e3a5f;
-      border-radius: 8px;
-      padding: 0.75rem;
-      margin-top: 1.2rem;
-      font-size: 0.78rem;
-      color: #64748b;
+      background:var(--bg); border:1px solid var(--border);
+      border-radius:var(--radius-ctrl); padding:.8rem .9rem; margin-top:1.4rem;
+      font-size:.78rem; color:var(--muted); line-height:1.7;
     }
-    .hint strong { color: #93c5fd; display: block; margin-bottom: 0.3rem; }
-    .error-label { color: #f87171; font-size: 0.78rem; margin-top: 0.25rem; }
+    .hint strong { color:var(--accent-2); display:block; margin-bottom:.4rem;
+      font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; }
+    .hint .cred { font-family:var(--mono); color:var(--text); }
+    .hint .role { color:var(--muted); }
   </style>
 </head>
 <body>
   <div class="card">
     <div class="logo">
-      <div class="icon">🔐</div>
+      <div class="mark">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      </div>
       <h1>Session Security System</h1>
-      <p>Thesis Demonstration — Login</p>
+      <p>Session management &amp; hijacking prevention</p>
     </div>
 
     {% if error %}
     <div class="error">
-      ⚠️
-      {% if error == 'SESSION_EXPIRED' %} Your session expired (30 min idle timeout).
+      {% if error == 'SESSION_EXPIRED' %} Your session expired (30 minute idle timeout).
       {% elif error == 'IP_MISMATCH' %} Session hijacking detected: IP address changed. Session destroyed.
-      {% elif error == 'UA_MISMATCH' %} Session hijacking detected: Browser fingerprint changed. Session destroyed.
-      {% elif error == 'SESSION_NOT_FOUND' %} Session not found. Please log in again.
+      {% elif error == 'UA_MISMATCH' %} Session hijacking detected: browser fingerprint changed. Session destroyed.
+      {% elif error == 'SESSION_NOT_FOUND' %} Session not found. Please sign in again.
       {% else %} {{ error }}
       {% endif %}
     </div>
@@ -111,8 +107,9 @@
 
     <div class="hint">
       <strong>Demo Credentials</strong>
-      alice / password123 &nbsp;·&nbsp; <em>admin</em><br>
-      bob &nbsp;/ pass456 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; · &nbsp;<em>user</em>
+      <span class="cred">alice / password123</span> <span class="role">— admin</span><br>
+      <span class="cred">bob / pass456</span> <span class="role">— user</span><br>
+      <span class="cred">carol / carol789</span> <span class="role">— user</span>
     </div>
   </div>
 </body>

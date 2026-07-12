@@ -4,374 +4,472 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard — Session Security</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:#0b1220; --surface:#111a2e; --surface-2:#16223c;
+      --text:#e6edf7; --muted:#93a1bd;
+      --border:rgba(255,255,255,.08);
+      --accent:#6366f1; --accent-2:#818cf8;
+      --success:#22c55e; --warning:#f59e0b; --danger:#ef4444; --info:#38bdf8;
+      --radius-card:16px; --radius-ctrl:11px;
+      --shadow:0 10px 30px -12px rgba(0,0,0,.45);
+      --mono:ui-monospace,"JetBrains Mono",Menlo,monospace;
+    }
+    * { box-sizing:border-box; margin:0; padding:0; }
     body {
-      font-family: 'Segoe UI', system-ui, sans-serif;
-      background: #0f172a;
-      color: #e2e8f0;
-      min-height: 100vh;
+      font-family:'Inter',system-ui,sans-serif;
+      background:var(--bg); color:var(--text);
+      min-height:100vh; line-height:1.5;
+      -webkit-font-smoothing:antialiased;
     }
-    nav {
-      background: #1e293b;
-      border-bottom: 1px solid #334155;
-      padding: 1rem 2rem;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+    @media (prefers-reduced-motion:no-preference){
+      .fade-in{ animation:fade .25s ease both; }
+      @keyframes fade{ from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:none;} }
     }
-    nav .brand { font-weight: 700; font-size: 1.1rem; display: flex; align-items: center; gap: 0.5rem; }
-    nav .user-info { display: flex; align-items: center; gap: 1rem; font-size: 0.85rem; color: #94a3b8; }
-    nav .user-info strong { color: #e2e8f0; }
-    .logout-btn {
-      background: #dc2626; color: white; border: none;
-      padding: 0.4rem 0.9rem; border-radius: 6px; cursor: pointer;
-      font-size: 0.85rem; text-decoration: none;
+
+    /* Top bar */
+    .topbar {
+      background:rgba(17,26,46,.7); backdrop-filter:blur(10px);
+      border-bottom:1px solid var(--border);
+      padding:.9rem 1.75rem; display:flex; align-items:center;
+      justify-content:space-between; position:sticky; top:0; z-index:20;
     }
-    .logout-btn:hover { background: #b91c1c; }
-    .main { padding: 2rem; max-width: 1200px; margin: 0 auto; }
-    h2 { font-size: 1rem; font-weight: 600; color: #94a3b8; text-transform: uppercase;
-         letter-spacing: 0.05em; margin-bottom: 1rem; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 2rem; }
-    @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
+    .brand { display:flex; align-items:center; gap:.6rem; font-weight:700; font-size:1.02rem; }
+    .brand svg { color:var(--accent-2); }
+    .topbar-right { display:flex; align-items:center; gap:1rem; font-size:.85rem; color:var(--muted); flex-wrap:wrap; }
+    .topbar-right strong { color:var(--text); font-weight:600; }
+    .btn {
+      font-family:inherit; font-weight:600; font-size:.85rem; cursor:pointer;
+      border-radius:var(--radius-ctrl); border:1px solid transparent;
+      padding:.5rem .9rem; transition:transform .15s ease, filter .15s ease, background .15s ease, border-color .15s ease;
+      display:inline-flex; align-items:center; gap:.4rem; text-decoration:none; color:var(--text);
+    }
+    .btn:hover { transform:translateY(-1px); }
+    .btn:active { transform:translateY(0); }
+    .btn-primary { background:var(--accent); color:#fff; }
+    .btn-primary:hover { filter:brightness(1.08); }
+    .btn-ghost { background:transparent; border-color:var(--border); color:var(--muted); }
+    .btn-ghost:hover { border-color:var(--accent); color:var(--text); }
+    .btn-danger { background:transparent; border-color:rgba(239,68,68,.4); color:#fca5a5; }
+    .btn-danger:hover { background:rgba(239,68,68,.12); border-color:var(--danger); }
+    .btn:disabled { opacity:.45; cursor:not-allowed; transform:none; }
+
+    .main { padding:1.75rem; max-width:1200px; margin:0 auto; }
+    .section-label { font-size:.72rem; font-weight:600; color:var(--muted);
+      text-transform:uppercase; letter-spacing:.08em; margin:.25rem 0 .9rem; }
+    .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; margin-bottom:1.25rem; }
+    @media (max-width:860px){ .grid-2 { grid-template-columns:1fr; } }
+
     .card {
-      background: #1e293b;
-      border: 1px solid #334155;
-      border-radius: 12px;
-      padding: 1.5rem;
+      background:var(--surface); border:1px solid var(--border);
+      border-radius:var(--radius-card); padding:1.5rem; box-shadow:var(--shadow);
     }
-    .card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 1rem;
-               display: flex; align-items: center; gap: 0.5rem; }
-    .stat-row { display: flex; justify-content: space-between; align-items: center;
-                padding: 0.5rem 0; border-bottom: 1px solid #1e293b; }
-    .stat-row:last-child { border-bottom: none; }
-    .stat-label { font-size: 0.82rem; color: #64748b; }
-    .stat-value { font-size: 0.85rem; font-family: monospace; color: #93c5fd; }
-    .badge {
-      display: inline-block;
-      padding: 0.2rem 0.6rem;
-      border-radius: 999px;
-      font-size: 0.72rem;
-      font-weight: 600;
-      text-transform: uppercase;
+    .card-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:1.1rem; gap:.75rem; }
+    .card-head h3 { font-size:.95rem; font-weight:600; display:flex; align-items:center; gap:.5rem; }
+    .card-head h3 svg { color:var(--accent-2); }
+    .card-head .meta { font-size:.75rem; color:var(--muted); font-weight:400; }
+    .lead { font-size:.83rem; color:var(--muted); margin-bottom:1rem; }
+
+    .stat-row { display:flex; justify-content:space-between; align-items:center;
+      padding:.55rem 0; border-bottom:1px solid var(--border); gap:.75rem; }
+    .stat-row:last-child { border-bottom:none; }
+    .stat-label { font-size:.82rem; color:var(--muted); }
+    .stat-value { font-size:.84rem; font-family:var(--mono); color:var(--accent-2); }
+
+    .badge { display:inline-flex; align-items:center; gap:.3rem;
+      padding:.2rem .6rem; border-radius:999px; font-size:.72rem; font-weight:600; }
+    .badge-success { background:rgba(34,197,94,.15); color:#4ade80; }
+    .badge-info    { background:rgba(56,189,248,.15); color:#7dd3fc; }
+    .badge-warning { background:rgba(245,158,11,.15); color:#fbbf24; }
+    .badge-danger  { background:rgba(239,68,68,.15); color:#fca5a5; }
+    .badge-muted   { background:rgba(147,161,189,.12); color:var(--muted); }
+
+    /* Token chip with copy */
+    .token-chip { display:flex; align-items:center; gap:.5rem; background:var(--bg);
+      border:1px solid var(--border); border-radius:var(--radius-ctrl); padding:.55rem .7rem; }
+    .token-chip code { font-family:var(--mono); font-size:.8rem; color:var(--accent-2);
+      overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+    .copy-btn { background:transparent; border:1px solid var(--border); color:var(--muted);
+      border-radius:8px; padding:.35rem; cursor:pointer; display:inline-flex; align-items:center;
+      transition:color .15s, border-color .15s, background .15s; flex:none; }
+    .copy-btn:hover { color:var(--accent-2); border-color:var(--accent); background:rgba(99,102,241,.1); }
+    .copy-btn svg { width:15px; height:15px; }
+
+    .btn-row { display:flex; gap:.6rem; flex-wrap:wrap; margin-top:1rem; }
+    .field-label { font-size:.78rem; color:var(--muted); margin-bottom:.4rem; display:block; }
+    input.field, textarea.field {
+      width:100%; font-family:var(--mono); font-size:.82rem; color:var(--text);
+      background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-ctrl);
+      padding:.6rem .75rem; transition:border-color .15s, box-shadow .15s; resize:vertical;
     }
-    .badge-green { background: #14532d; color: #86efac; }
-    .badge-blue  { background: #1e3a5f; color: #93c5fd; }
-    .badge-red   { background: #450a0a; color: #fca5a5; }
+    input.field:focus, textarea.field:focus { outline:none; border-color:var(--accent);
+      box-shadow:0 0 0 3px rgba(99,102,241,.25); }
+
+    /* Profile result */
+    .result-panel { margin-top:1rem; border-radius:var(--radius-ctrl); padding:1rem; display:none; }
+    .result-allow { background:rgba(34,197,94,.1); border:1px solid rgba(34,197,94,.35); }
+    .result-deny  { background:rgba(239,68,68,.1); border:1px solid rgba(239,68,68,.35); }
+    .result-head { display:flex; align-items:center; gap:.5rem; font-weight:600; font-size:.9rem; margin-bottom:.6rem; }
+    .profile-grid { display:grid; grid-template-columns:auto 1fr; gap:.4rem .9rem; font-size:.83rem; }
+    .profile-grid .k { color:var(--muted); }
+    .profile-grid .v { color:var(--text); }
+    .profile-grid .v.note { font-style:italic; color:#fbbf24; }
 
     /* Attack simulator */
-    .attack-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
-    @media (max-width: 500px) { .attack-grid { grid-template-columns: 1fr; } }
-    .attack-btn {
-      background: #0f172a;
-      border: 1px solid #334155;
-      border-radius: 8px;
-      padding: 0.85rem;
-      cursor: pointer;
-      text-align: left;
-      color: #e2e8f0;
-      transition: border-color 0.2s, background 0.2s;
-    }
-    .attack-btn:hover { border-color: #ef4444; background: #1c0a0a; }
-    .attack-btn .atk-icon { font-size: 1.3rem; display: block; margin-bottom: 0.3rem; }
-    .attack-btn .atk-name { font-size: 0.85rem; font-weight: 600; }
-    .attack-btn .atk-desc { font-size: 0.75rem; color: #64748b; margin-top: 0.2rem; }
-    .result-box {
-      margin-top: 1rem;
-      padding: 0.85rem;
-      border-radius: 8px;
-      font-size: 0.85rem;
-      display: none;
-    }
-    .result-blocked { background: #14532d; border: 1px solid #166534; color: #86efac; }
-    .result-info    { background: #1e3a5f; border: 1px solid #1e40af; color: #93c5fd; }
+    .attack-grid { display:grid; grid-template-columns:1fr 1fr; gap:.65rem; }
+    @media (max-width:520px){ .attack-grid { grid-template-columns:1fr; } }
+    .attack-btn { background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-ctrl);
+      padding:.8rem; cursor:pointer; text-align:left; color:var(--text);
+      transition:border-color .15s, background .15s, transform .15s; }
+    .attack-btn:hover { border-color:rgba(239,68,68,.5); background:rgba(239,68,68,.06); transform:translateY(-1px); }
+    .attack-btn .atk-name { font-size:.85rem; font-weight:600; }
+    .attack-btn .atk-desc { font-size:.75rem; color:var(--muted); margin-top:.25rem; }
+    .result-box { margin-top:1rem; padding:.85rem; border-radius:var(--radius-ctrl); font-size:.85rem; display:none;
+      background:rgba(34,197,94,.1); border:1px solid rgba(34,197,94,.35); color:#bbf7d0; }
 
-    /* Token rotation */
-    .rotate-btn {
-      background: #1e40af;
-      border: none;
-      color: white;
-      padding: 0.6rem 1.2rem;
-      border-radius: 8px;
-      cursor: pointer;
-      font-size: 0.9rem;
-      font-weight: 600;
-      transition: background 0.2s;
-      width: 100%;
-      margin-top: 0.75rem;
-    }
-    .rotate-btn:hover { background: #1d4ed8; }
-    .rotate-msg { margin-top: 0.5rem; font-size: 0.8rem; color: #86efac; display: none; }
+    .defense-list { list-style:none; }
+    .defense-list li { padding:.45rem 0; border-bottom:1px solid var(--border);
+      display:flex; align-items:center; gap:.55rem; font-size:.84rem; }
+    .defense-list li:last-child { border-bottom:none; }
+    .defense-list svg { color:var(--success); flex:none; }
+
+    /* Sessions */
+    .session-item { background:var(--bg); border:1px solid var(--border); border-radius:var(--radius-ctrl);
+      padding:.75rem; margin-bottom:.5rem; }
+    .session-item:last-child { margin-bottom:0; }
+    .session-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:.3rem; gap:.5rem; }
+    .session-user { font-weight:600; color:var(--accent-2); font-size:.85rem; }
+    .session-detail { color:var(--muted); font-size:.75rem; font-family:var(--mono); }
 
     /* Event log */
-    .event-log { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
-    .event-log th {
-      text-align: left; padding: 0.5rem 0.75rem;
-      background: #0f172a; color: #64748b;
-      font-weight: 600; text-transform: uppercase; font-size: 0.72rem;
-      letter-spacing: 0.05em;
-    }
-    .event-log td { padding: 0.5rem 0.75rem; border-bottom: 1px solid #1e293b; }
-    .event-log tr:last-child td { border-bottom: none; }
-    .level-INFO    { color: #6ee7b7; }
-    .level-WARNING { color: #fde68a; }
-    .level-DANGER  { color: #fca5a5; }
-    .empty-log { color: #475569; text-align: center; padding: 2rem; font-style: italic; }
+    .event-log { width:100%; border-collapse:collapse; font-size:.8rem; }
+    .event-log th { text-align:left; padding:.55rem .75rem; color:var(--muted);
+      font-weight:600; text-transform:uppercase; font-size:.7rem; letter-spacing:.06em;
+      border-bottom:1px solid var(--border); }
+    .event-log td { padding:.55rem .75rem; border-bottom:1px solid var(--border); vertical-align:top; }
+    .event-log tr:last-child td { border-bottom:none; }
+    .event-log tbody tr:hover { background:rgba(255,255,255,.02); }
+    .lvl { font-weight:600; }
+    .lvl-INFO { color:#4ade80; } .lvl-WARNING { color:#fbbf24; } .lvl-DANGER { color:#fca5a5; }
+    .mono { font-family:var(--mono); }
+    .empty { color:var(--muted); text-align:center; padding:1.75rem; font-size:.83rem; }
 
-    /* Active sessions */
-    .sessions-container { font-size: 0.82rem; }
-    .session-item {
-      background: #0f172a;
-      border: 1px solid #1e293b;
-      border-radius: 8px;
-      padding: 0.75rem;
-      margin-bottom: 0.5rem;
-    }
-    .session-item:last-child { margin-bottom: 0; }
-    .session-header { display: flex; justify-content: space-between; margin-bottom: 0.3rem; }
-    .session-user { font-weight: 600; color: #93c5fd; }
-    .session-detail { color: #64748b; font-size: 0.75rem; }
-
-    /* Defenses checklist */
-    .defense-list { list-style: none; }
-    .defense-list li {
-      padding: 0.4rem 0;
-      border-bottom: 1px solid #1e293b;
-      display: flex; align-items: center; gap: 0.5rem;
-      font-size: 0.85rem;
-    }
-    .defense-list li:last-child { border-bottom: none; }
-    .check { color: #4ade80; font-size: 1rem; }
+    /* Toasts */
+    #toasts { position:fixed; bottom:1.25rem; right:1.25rem; display:flex; flex-direction:column;
+      gap:.5rem; z-index:50; }
+    .toast { background:var(--surface-2); border:1px solid var(--border); color:var(--text);
+      padding:.6rem .9rem; border-radius:var(--radius-ctrl); font-size:.82rem; box-shadow:var(--shadow);
+      display:flex; align-items:center; gap:.5rem; }
+    .toast svg { color:var(--success); }
+    @media (prefers-reduced-motion:no-preference){ .toast { animation:slidein .2s ease both; }
+      @keyframes slidein{ from{opacity:0; transform:translateX(12px);} to{opacity:1; transform:none;} } }
   </style>
 </head>
 <body>
-  <nav>
-    <div class="brand">🔐 Session Security System</div>
-    <div class="user-info">
-      Logged in as <strong>{{ user }}</strong>
-      &nbsp;|&nbsp;
-      Session: <code style="color:#93c5fd">{{ session_id }}</code>
-      <a href="/logout" class="logout-btn">Logout</a>
+  <nav class="topbar">
+    <div class="brand">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Session Security System
+    </div>
+    <div class="topbar-right">
+      <span>Signed in as <strong>{{ user }}</strong></span>
+      <span class="badge badge-info mono">{{ session_id }}</span>
+      <a href="/logout" class="btn btn-danger">Logout</a>
     </div>
   </nav>
 
   <div class="main">
 
-    <!-- Row 1: Session Info + Defenses -->
+    <!-- Row 1: Session + Defenses -->
     <div class="grid-2">
-
-      <!-- Session Details -->
-      <div class="card">
-        <h3>📋 Current Session</h3>
+      <div class="card fade-in">
+        <div class="card-head">
+          <h3><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg> Current Session</h3>
+          <span class="badge badge-success">Valid</span>
+        </div>
         <div class="stat-row">
           <span class="stat-label">Session ID</span>
-          <span class="stat-value">{{ session_id }}</span>
+          <span class="token-chip" style="max-width:210px">
+            <code>{{ session_id }}</code>
+            <button class="copy-btn" title="Copy session ID" onclick="copyText('{{ session_id }}', this)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+          </span>
         </div>
-        <div class="stat-row">
-          <span class="stat-label">User</span>
-          <span class="stat-value">{{ session_data.user }}</span>
+        <div class="stat-row"><span class="stat-label">User</span><span class="stat-value">{{ session_data.user }}</span></div>
+        <div class="stat-row"><span class="stat-label">Bound IP</span><span class="stat-value">{{ session_data.ip }}</span></div>
+        <div class="stat-row"><span class="stat-label">Fingerprint</span><span class="stat-value">{{ session_data.fp }}</span></div>
+        <div class="stat-row"><span class="stat-label">Token Rotations</span><span class="stat-value" id="rotationCount">{{ session_data.rotations }}</span></div>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="rotateToken()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            Rotate Session Token
+          </button>
         </div>
-        <div class="stat-row">
-          <span class="stat-label">Bound IP</span>
-          <span class="stat-value">{{ session_data.ip }}</span>
-        </div>
-        <div class="stat-row">
-          <span class="stat-label">Fingerprint</span>
-          <span class="stat-value">{{ session_data.fp }}</span>
-        </div>
-        <div class="stat-row">
-          <span class="stat-label">Token Rotations</span>
-          <span class="stat-value">{{ session_data.rotations }} times</span>
-        </div>
-        <div class="stat-row">
-          <span class="stat-label">Status</span>
-          <span class="badge badge-green">✓ Valid</span>
-        </div>
-        <button class="rotate-btn" onclick="rotateToken()">🔄 Rotate Token Now</button>
-        <div class="rotate-msg" id="rotateMsg">✓ Token rotated — new session ID issued</div>
       </div>
 
-      <!-- Active Defenses -->
-      <div class="card">
-        <h3>🛡️ Active Protections</h3>
-        <ul class="defense-list">
-          <li><span class="check">✓</span> IP Binding (session locked to client IP)</li>
-          <li><span class="check">✓</span> User-Agent Validation (browser fingerprint check)</li>
-          <li><span class="check">✓</span> CSRF Token Protection (per-session token)</li>
-          <li><span class="check">✓</span> HttpOnly Cookie (JS can't steal token)</li>
-          <li><span class="check">✓</span> SameSite=Lax (cross-site request restriction)</li>
-          <li><span class="check">✓</span> Session Token Rotation (replay prevention)</li>
-          <li><span class="check">✓</span> Idle Timeout (30 min auto-expiry)</li>
-          <li><span class="check">✓</span> Session Fixation Prevention (new token on login)</li>
-        </ul>
+      <div class="card fade-in">
+        <div class="card-head"><h3><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg> Active Protections</h3></div>
+        <ul class="defense-list" id="defenseList"></ul>
       </div>
     </div>
 
-    <!-- Row 2: Attack Simulator + Active Sessions -->
+    <!-- Row 2: Profile-Access Token Delegation -->
+    <div class="section-label">Profile-Access Token Delegation</div>
     <div class="grid-2">
+      <!-- Owner controls -->
+      <div class="card fade-in">
+        <div class="card-head">
+          <h3><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3"/></svg> Your Access Token</h3>
+          <span class="badge badge-muted" id="ownerTokenBadge">Loading…</span>
+        </div>
+        <p class="lead">Issue a token that grants read access to <strong>your</strong> profile, then share it with a teammate. Rotating or revoking it instantly invalidates every copy already shared.</p>
+        <div id="ownerTokenArea">
+          <div class="empty">No active token.</div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="btnCreate" onclick="tokenAction('create')">Create Token</button>
+          <button class="btn btn-ghost" id="btnRotate" onclick="tokenAction('rotate')" disabled>Rotate</button>
+          <button class="btn btn-danger" id="btnRevoke" onclick="tokenAction('revoke')" disabled>Revoke</button>
+        </div>
+      </div>
 
-      <!-- Attack Simulator -->
-      <div class="card">
-        <h3>⚔️ Attack Simulator</h3>
-        <p style="font-size:0.8rem;color:#64748b;margin-bottom:1rem;">
-          Simulate common session hijacking attacks and see how each defense responds.
-        </p>
+      <!-- Consumer -->
+      <div class="card fade-in">
+        <div class="card-head"><h3><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg> Access Another Profile</h3></div>
+        <p class="lead">Paste a profile-access token shared with you to read that user's profile. The server checks the token on every request.</p>
+        <label class="field-label" for="accessInput">Access token</label>
+        <textarea id="accessInput" class="field" rows="2" placeholder="paste-shared-token-here"></textarea>
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="fetchProfile()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+            Fetch Profile
+          </button>
+        </div>
+        <div class="result-panel" id="profileResult"></div>
+      </div>
+    </div>
+
+    <!-- Row 3: Attack simulator + Active sessions -->
+    <div class="grid-2">
+      <div class="card fade-in">
+        <div class="card-head"><h3><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6M16 16l4 4M19 21l2-2"/></svg> Attack Simulator</h3></div>
+        <p class="lead">Simulate common session-hijacking attacks and watch each defense respond.</p>
         <div class="attack-grid">
-          <button class="attack-btn" onclick="simulate('ip_change')">
-            <span class="atk-icon">🌐</span>
-            <div class="atk-name">IP Hijack</div>
-            <div class="atk-desc">Attacker uses stolen cookie from different IP</div>
-          </button>
-          <button class="attack-btn" onclick="simulate('token_replay')">
-            <span class="atk-icon">♻️</span>
-            <div class="atk-name">Token Replay</div>
-            <div class="atk-desc">Reuse old token after it's been rotated</div>
-          </button>
-          <button class="attack-btn" onclick="simulate('csrf')">
-            <span class="atk-icon">🎭</span>
-            <div class="atk-name">CSRF Attack</div>
-            <div class="atk-desc">Cross-site forged request without CSRF token</div>
-          </button>
-          <button class="attack-btn" onclick="simulate('session_fixation')">
-            <span class="atk-icon">📌</span>
-            <div class="atk-name">Session Fixation</div>
-            <div class="atk-desc">Force victim to use attacker's known session ID</div>
-          </button>
+          <button class="attack-btn" onclick="simulate('ip_change')"><div class="atk-name">IP Hijack</div><div class="atk-desc">Stolen cookie replayed from a new IP</div></button>
+          <button class="attack-btn" onclick="simulate('token_replay')"><div class="atk-name">Token Replay</div><div class="atk-desc">Reuse a token after it was rotated</div></button>
+          <button class="attack-btn" onclick="simulate('csrf')"><div class="atk-name">CSRF Attack</div><div class="atk-desc">Forged request with no CSRF token</div></button>
+          <button class="attack-btn" onclick="simulate('session_fixation')"><div class="atk-name">Session Fixation</div><div class="atk-desc">Force a victim onto a known session ID</div></button>
         </div>
         <div class="result-box" id="attackResult"></div>
       </div>
 
-      <!-- Active Sessions (admin only) -->
-      <div class="card">
-        <h3>👥 Active Sessions</h3>
-        <div class="sessions-container" id="sessionsContainer">
-          <div class="empty-log">Loading...</div>
-        </div>
+      <div class="card fade-in">
+        <div class="card-head"><h3><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Active Sessions</h3></div>
+        <div id="sessionsContainer"><div class="empty">Loading…</div></div>
       </div>
     </div>
 
-    <!-- Security Event Log -->
-    <div class="card">
-      <h3>📜 Security Event Log <span style="font-size:0.75rem;color:#64748b;font-weight:400;">— live updates every 5s</span></h3>
+    <!-- Event log -->
+    <div class="card fade-in">
+      <div class="card-head"><h3><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8M8 9h2"/></svg> Security Event Log</h3><span class="meta">live · refreshes every 5s</span></div>
       <div style="overflow-x:auto;">
         <table class="event-log">
-          <thead>
-            <tr>
-              <th>Time</th>
-              <th>Level</th>
-              <th>Type</th>
-              <th>Message</th>
-              <th>User</th>
-              <th>IP</th>
-            </tr>
-          </thead>
+          <thead><tr><th>Time</th><th>Level</th><th>Type</th><th>Message</th><th>User</th><th>IP</th></tr></thead>
           <tbody id="eventLog">
             {% if events %}
               {% for e in events %}
               <tr>
-                <td style="color:#64748b;white-space:nowrap">{{ e.time[-8:] }}</td>
-                <td class="level-{{ e.level }}">{{ e.level }}</td>
-                <td style="font-family:monospace;font-size:0.75rem">{{ e.type }}</td>
+                <td class="mono" style="color:var(--muted);white-space:nowrap">{{ e.time[-8:] }}</td>
+                <td class="lvl lvl-{{ e.level }}">{{ e.level }}</td>
+                <td class="mono" style="font-size:.75rem">{{ e.type }}</td>
                 <td>{{ e.message }}</td>
                 <td>{{ e.user }}</td>
-                <td style="font-family:monospace;color:#64748b">{{ e.ip }}</td>
+                <td class="mono" style="color:var(--muted)">{{ e.ip }}</td>
               </tr>
               {% endfor %}
             {% else %}
-              <tr><td colspan="6" class="empty-log">No events yet — log in, rotate a token, or simulate an attack.</td></tr>
+              <tr><td colspan="6" class="empty">No events yet — issue a token, rotate it, or simulate an attack.</td></tr>
             {% endif %}
           </tbody>
         </table>
       </div>
     </div>
 
-  </div><!-- /main -->
+  </div>
+
+  <div id="toasts"></div>
 
   <script>
-    // Read CSRF token from cookie
-    function getCsrf() {
-      const m = document.cookie.match(/csrf_token=([^;]+)/);
-      return m ? m[1] : '';
+    const ICON_COPY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+    const ICON_CHECK = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>';
+
+    function getCsrf(){ const m=document.cookie.match(/csrf_token=([^;]+)/); return m?m[1]:''; }
+
+    function toast(msg){
+      const el=document.createElement('div');
+      el.className='toast';
+      el.innerHTML=ICON_CHECK+'<span>'+msg+'</span>';
+      document.getElementById('toasts').appendChild(el);
+      setTimeout(()=>{ el.style.opacity='0'; el.style.transition='opacity .3s'; setTimeout(()=>el.remove(),300); }, 1800);
     }
 
-    async function rotateToken() {
-      const res = await fetch('/api/rotate-token', {
-        method: 'POST',
-        headers: { 'X-CSRF-Token': getCsrf() }
-      });
-      const data = await res.json();
-      if (data.status === 'rotated') {
-        document.getElementById('rotateMsg').style.display = 'block';
-        setTimeout(() => document.getElementById('rotateMsg').style.display = 'none', 3000);
+    async function copyText(text, btn){
+      try { await navigator.clipboard.writeText(text); }
+      catch(e){ const t=document.createElement('textarea'); t.value=text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+      if(btn){ btn.innerHTML=ICON_CHECK; setTimeout(()=>btn.innerHTML=ICON_COPY, 1200); }
+      toast('Copied to clipboard');
+    }
+
+    const DEFENSES=[
+      'IP binding — session locked to the client IP',
+      'User-Agent validation — browser fingerprint check',
+      'CSRF token protection — per-session token',
+      'HttpOnly cookie — token unreachable from JavaScript',
+      'SameSite=Lax — cross-site request restriction',
+      'Session token rotation — replay prevention',
+      'Idle timeout — 30 minute auto-expiry',
+      'Session fixation prevention — new token on login',
+    ];
+    document.getElementById('defenseList').innerHTML = DEFENSES.map(d=>
+      '<li>'+ICON_CHECK+'<span>'+d+'</span></li>').join('');
+
+    /* ---- Session token rotation ---- */
+    async function rotateToken(){
+      const res=await fetch('/api/rotate-token',{method:'POST',headers:{'X-CSRF-Token':getCsrf()}});
+      const data=await res.json();
+      if(data.status==='rotated'){
+        const el=document.getElementById('rotationCount');
+        el.textContent=parseInt(el.textContent||'0')+1;
+        toast('Session token rotated');
         refreshEvents();
       }
     }
 
-    async function simulate(type) {
-      const res = await fetch('/api/simulate-attack', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': getCsrf() },
-        body: JSON.stringify({ type })
+    /* ---- Profile-access token: owner controls ---- */
+    function renderOwnerToken(data){
+      const badge=document.getElementById('ownerTokenBadge');
+      const area=document.getElementById('ownerTokenArea');
+      const hasTok=data.has_token;
+      document.getElementById('btnRotate').disabled=!hasTok;
+      document.getElementById('btnRevoke').disabled=!hasTok;
+      document.getElementById('btnCreate').textContent=hasTok?'Regenerate':'Create Token';
+      if(hasTok){
+        badge.className='badge badge-success'; badge.textContent='Active';
+        area.innerHTML=
+          '<div class="token-chip"><code title="'+data.token+'">'+data.token+'</code>'+
+          '<button class="copy-btn" title="Copy access token" onclick="copyText(\''+data.token+'\', this)">'+ICON_COPY+'</button></div>'+
+          '<div class="stat-row" style="margin-top:.5rem"><span class="stat-label">Issued</span><span class="stat-value">'+data.created+'</span></div>'+
+          '<div class="stat-row"><span class="stat-label">Expires</span><span class="stat-value">'+data.expires+'</span></div>';
+      } else {
+        badge.className='badge badge-muted'; badge.textContent='None';
+        area.innerHTML='<div class="empty">No active token. Create one to share your profile.</div>';
+      }
+    }
+
+    async function loadOwnerToken(){
+      const res=await fetch('/api/profile-token');
+      renderOwnerToken(await res.json());
+    }
+
+    async function tokenAction(action){
+      const res=await fetch('/api/profile-token/'+action,{method:'POST',headers:{'X-CSRF-Token':getCsrf()}});
+      const data=await res.json();
+      if(res.ok){
+        renderOwnerToken(data.has_token?data:{has_token:data.has_token});
+        const msg={create:'Access token issued',rotate:'Token rotated — old copies invalid',revoke:'Token revoked'}[action];
+        toast(msg);
+        refreshEvents();
+      } else {
+        toast(data.error||'Action failed');
+      }
+    }
+
+    /* ---- Profile-access token: consumer ---- */
+    async function fetchProfile(){
+      const token=document.getElementById('accessInput').value.trim();
+      const panel=document.getElementById('profileResult');
+      if(!token){ toast('Paste a token first'); return; }
+      const res=await fetch('/api/profile-token/access',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-CSRF-Token':getCsrf()},
+        body:JSON.stringify({token})
       });
-      const data = await res.json();
-      const box = document.getElementById('attackResult');
-      box.style.display = 'block';
-      box.className = 'result-box result-blocked';
-      box.innerHTML = `
-        <strong>🛡️ ${data.result}</strong> — ${data.defense}<br>
-        <span style="opacity:0.8">${data.message}</span>
-      `;
+      const data=await res.json();
+      panel.style.display='block';
+      if(data.result==='ALLOW'){
+        const p=data.profile;
+        panel.className='result-panel result-allow';
+        panel.innerHTML=
+          '<div class="result-head" style="color:#4ade80">'+ICON_CHECK+' ALLOW — '+data.owner+"'s profile</div>"+
+          '<div class="profile-grid">'+
+            '<span class="k">Full name</span><span class="v">'+p.full_name+'</span>'+
+            '<span class="k">Email</span><span class="v">'+p.email+'</span>'+
+            '<span class="k">Phone</span><span class="v">'+p.phone+'</span>'+
+            '<span class="k">Department</span><span class="v">'+p.department+'</span>'+
+            '<span class="k">Private note</span><span class="v note">'+p.note+'</span>'+
+          '</div>';
+      } else {
+        panel.className='result-panel result-deny';
+        panel.innerHTML=
+          '<div class="result-head" style="color:#fca5a5">DENY — access rejected</div>'+
+          '<div style="font-size:.83rem"><span class="badge badge-danger mono">'+data.reason+'</span> '+data.detail+'</div>';
+      }
       refreshEvents();
     }
 
-    async function refreshEvents() {
-      const res = await fetch('/api/events');
-      const events = await res.json();
-      const tbody = document.getElementById('eventLog');
-      if (!events.length) return;
-      tbody.innerHTML = events.slice(0, 20).map(e => `
-        <tr>
-          <td style="color:#64748b;white-space:nowrap">${e.time.slice(-8)}</td>
-          <td class="level-${e.level}">${e.level}</td>
-          <td style="font-family:monospace;font-size:0.75rem">${e.type}</td>
-          <td>${e.message}</td>
-          <td>${e.user}</td>
-          <td style="font-family:monospace;color:#64748b">${e.ip}</td>
-        </tr>
-      `).join('');
+    /* ---- Attack simulator ---- */
+    async function simulate(type){
+      const res=await fetch('/api/simulate-attack',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-CSRF-Token':getCsrf()},
+        body:JSON.stringify({type})
+      });
+      const data=await res.json();
+      const box=document.getElementById('attackResult');
+      box.style.display='block';
+      box.innerHTML='<strong>'+data.result+'</strong> — '+data.defense+'<br><span style="opacity:.85">'+data.message+'</span>';
+      refreshEvents();
     }
 
-    async function refreshSessions() {
-      const res = await fetch('/api/sessions');
-      if (!res.ok) {
-        document.getElementById('sessionsContainer').innerHTML =
-          '<div class="empty-log">Visible to admin users only.</div>';
-        return;
-      }
-      const sessions = await res.json();
-      const keys = Object.keys(sessions);
-      if (!keys.length) {
-        document.getElementById('sessionsContainer').innerHTML =
-          '<div class="empty-log">No active sessions.</div>';
-        return;
-      }
-      document.getElementById('sessionsContainer').innerHTML = keys.map(k => {
-        const s = sessions[k];
-        return `
-          <div class="session-item">
-            <div class="session-header">
-              <span class="session-user">${s.user}</span>
-              <span class="badge badge-blue">ID: ${k}</span>
-            </div>
-            <div class="session-detail">IP: ${s.ip} &nbsp;·&nbsp; Created: ${s.created} &nbsp;·&nbsp; Active: ${s.last_active} &nbsp;·&nbsp; Rotations: ${s.rotations}</div>
-          </div>
-        `;
+    /* ---- Live feeds ---- */
+    async function refreshEvents(){
+      const res=await fetch('/api/events');
+      const events=await res.json();
+      const tbody=document.getElementById('eventLog');
+      if(!events.length) return;
+      tbody.innerHTML=events.slice(0,20).map(e=>
+        '<tr>'+
+        '<td class="mono" style="color:var(--muted);white-space:nowrap">'+e.time.slice(-8)+'</td>'+
+        '<td class="lvl lvl-'+e.level+'">'+e.level+'</td>'+
+        '<td class="mono" style="font-size:.75rem">'+e.type+'</td>'+
+        '<td>'+e.message+'</td><td>'+e.user+'</td>'+
+        '<td class="mono" style="color:var(--muted)">'+e.ip+'</td></tr>'
+      ).join('');
+    }
+
+    async function refreshSessions(){
+      const res=await fetch('/api/sessions');
+      const box=document.getElementById('sessionsContainer');
+      if(!res.ok){ box.innerHTML='<div class="empty">Visible to admin users only.</div>'; return; }
+      const sessions=await res.json();
+      const keys=Object.keys(sessions);
+      if(!keys.length){ box.innerHTML='<div class="empty">No active sessions.</div>'; return; }
+      box.innerHTML=keys.map(k=>{
+        const s=sessions[k];
+        return '<div class="session-item"><div class="session-header">'+
+          '<span class="session-user">'+s.user+'</span>'+
+          '<span class="badge badge-info mono">'+k+'</span></div>'+
+          '<div class="session-detail">IP '+s.ip+' · created '+s.created+' · active '+s.last_active+' · rotations '+s.rotations+'</div></div>';
       }).join('');
     }
 
-    // Initial load + polling
+    loadOwnerToken();
     refreshSessions();
-    setInterval(() => { refreshEvents(); refreshSessions(); }, 5000);
+    setInterval(()=>{ refreshEvents(); refreshSessions(); }, 5000);
   </script>
 </body>
 </html>

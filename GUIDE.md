@@ -196,6 +196,7 @@ Open http://127.0.0.1:5000 in your browser.
 Use one of the demo accounts:
 - `alice` / `password123` → admin (can see all active sessions)
 - `bob` / `pass456` → regular user
+- `carol` / `carol789` → regular user
 
 ### The Dashboard
 

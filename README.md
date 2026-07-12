@@ -17,6 +17,7 @@ This system demonstrates **how web sessions should be secured** and **how common
 | **Browser Fingerprinting** | User-Agent changes invalidate the session immediately |
 | **Idle Timeout** | Sessions expire after 30 minutes of inactivity |
 | **Session Fixation Prevention** | A new token is always issued at login |
+| **Profile-Access Token Delegation** | A user can issue a token that grants read access to their own profile and share it with another user; rotating or revoking it instantly cuts off every shared copy, enforced server-side |
 | **Attack Simulator** | Live demo of 4 attack types and how each is blocked |
 | **Security Event Log** | Real-time log of all session events, warnings, and detected attacks |
 | **Active Sessions Dashboard** | Admin view of all live sessions |
@@ -48,6 +49,7 @@ Then open: **http://127.0.0.1:5000**
 |---|---|---|
 | `alice` | `password123` | admin |
 | `bob` | `pass456` | user |
+| `carol` | `carol789` | user |
 
 ---
 

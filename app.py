@@ -36,11 +36,53 @@ SESSIONS = {}
 # Security event log (shown on dashboard)
 SECURITY_EVENTS = []
 
-# Demo users
+# Demo users, each with server-side profile data
 USERS = {
-    "alice": {"password": "password123", "role": "admin"},
-    "bob":   {"password": "pass456",     "role": "user"},
+    "alice": {
+        "password": "password123",
+        "role": "admin",
+        "profile": {
+            "full_name":  "Alice Morgan",
+            "email":      "alice.morgan@example.com",
+            "phone":      "+1 (415) 555-0142",
+            "department": "Security Engineering",
+            "note":       "Holds the master key for the staging vault. Do not share.",
+        },
+    },
+    "bob": {
+        "password": "pass456",
+        "role": "user",
+        "profile": {
+            "full_name":  "Bob Nguyen",
+            "email":      "bob.nguyen@example.com",
+            "phone":      "+1 (206) 555-0177",
+            "department": "Platform Operations",
+            "note":       "On-call rotation lead for Q3. Pager PIN kept offline.",
+        },
+    },
+    "carol": {
+        "password": "carol789",
+        "role": "user",
+        "profile": {
+            "full_name":  "Carol Reyes",
+            "email":      "carol.reyes@example.com",
+            "phone":      "+1 (312) 555-0198",
+            "department": "Data Analytics",
+            "note":       "Personal research notes on churn modelling — confidential.",
+        },
+    },
 }
+
+# Profile-access token delegation.
+# Every issued token is kept here keyed by its own value so that revoked or
+# rotated tokens can still be recognised and rejected with a clear reason.
+#   { token: { owner, created, expires, status } }   status: active|rotated|revoked
+PROFILE_TOKENS = {}
+# Convenience map from an owner to their current active token (or None).
+OWNER_ACTIVE_TOKEN = {}
+
+# How long a freshly issued profile-access token stays valid.
+PROFILE_TOKEN_TTL = 3600  # seconds
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -168,6 +210,67 @@ def require_csrf(f):
             return jsonify({"error": "CSRF validation failed"}), 403
         return f(*args, **kwargs)
     return decorated
+
+# ─── Profile-Access Token Delegation ──────────────────────────────────────────
+
+def _retire_active_token(owner, new_status):
+    """Mark the owner's current active token as rotated/revoked."""
+    current = OWNER_ACTIVE_TOKEN.get(owner)
+    if current and current in PROFILE_TOKENS:
+        PROFILE_TOKENS[current]["status"] = new_status
+    OWNER_ACTIVE_TOKEN[owner] = None
+
+def issue_profile_token(owner):
+    """Create a brand-new active profile-access token for the owner."""
+    token = secrets.token_urlsafe(24)
+    now = time.time()
+    PROFILE_TOKENS[token] = {
+        "owner":   owner,
+        "created": now,
+        "expires": now + PROFILE_TOKEN_TTL,
+        "status":  "active",
+    }
+    OWNER_ACTIVE_TOKEN[owner] = token
+    return token
+
+def owner_token_status(owner):
+    """Return a UI-friendly view of the owner's current token, if any."""
+    token = OWNER_ACTIVE_TOKEN.get(owner)
+    if not token or token not in PROFILE_TOKENS:
+        return {"has_token": False}
+    rec = PROFILE_TOKENS[token]
+    return {
+        "has_token": True,
+        "token":     token,
+        "created":   datetime.fromtimestamp(rec["created"]).strftime("%H:%M:%S"),
+        "expires":   datetime.fromtimestamp(rec["expires"]).strftime("%H:%M:%S"),
+    }
+
+# Human-readable reason for each denial code.
+DENY_REASONS = {
+    "TOKEN_UNKNOWN": "Token not recognised — wrong or random value.",
+    "TOKEN_REVOKED": "This access token was revoked by its owner.",
+    "TOKEN_ROTATED": "This access token was rotated. The old value no longer works.",
+    "TOKEN_EXPIRED": "This access token has expired.",
+}
+
+def evaluate_profile_token(token):
+    """
+    Validate a pasted profile-access token.
+    Returns (allowed: bool, owner_or_None, reason_code).
+    """
+    if not token or token not in PROFILE_TOKENS:
+        return False, None, "TOKEN_UNKNOWN"
+    rec = PROFILE_TOKENS[token]
+    if rec["status"] == "revoked":
+        return False, rec["owner"], "TOKEN_REVOKED"
+    if rec["status"] == "rotated":
+        return False, rec["owner"], "TOKEN_ROTATED"
+    if time.time() > rec["expires"]:
+        rec["status"] = "revoked"
+        OWNER_ACTIVE_TOKEN[rec["owner"]] = None
+        return False, rec["owner"], "TOKEN_EXPIRED"
+    return True, rec["owner"], "OK"
 
 # ─── Routes ───────────────────────────────────────────────────────────────────
 
@@ -309,6 +412,90 @@ def api_sessions():
         }
     return jsonify(safe)
 
+@app.route('/api/profile-token', methods=['GET'])
+@require_login
+def api_profile_token_status():
+    token = request.cookies.get("session_token")
+    owner = SESSIONS[token]['user']
+    return jsonify(owner_token_status(owner))
+
+@app.route('/api/profile-token/create', methods=['POST'])
+@require_login
+@require_csrf
+def api_profile_token_create():
+    token = request.cookies.get("session_token")
+    owner = SESSIONS[token]['user']
+    # Creating while one already exists rotates it, so nothing is left dangling.
+    if OWNER_ACTIVE_TOKEN.get(owner):
+        _retire_active_token(owner, "rotated")
+    new_token = issue_profile_token(owner)
+    log_event("INFO", "ACCESS_TOKEN_CREATED",
+              f"{owner} issued a profile-access token", token, owner)
+    return jsonify({"status": "created", **owner_token_status(owner)})
+
+@app.route('/api/profile-token/rotate', methods=['POST'])
+@require_login
+@require_csrf
+def api_profile_token_rotate():
+    token = request.cookies.get("session_token")
+    owner = SESSIONS[token]['user']
+    if not OWNER_ACTIVE_TOKEN.get(owner):
+        return jsonify({"error": "no active token to rotate"}), 400
+    _retire_active_token(owner, "rotated")
+    issue_profile_token(owner)
+    log_event("WARNING", "ACCESS_TOKEN_ROTATED",
+              f"{owner} rotated their profile-access token — previous value is now invalid",
+              token, owner)
+    return jsonify({"status": "rotated", **owner_token_status(owner)})
+
+@app.route('/api/profile-token/revoke', methods=['POST'])
+@require_login
+@require_csrf
+def api_profile_token_revoke():
+    token = request.cookies.get("session_token")
+    owner = SESSIONS[token]['user']
+    if not OWNER_ACTIVE_TOKEN.get(owner):
+        return jsonify({"error": "no active token to revoke"}), 400
+    _retire_active_token(owner, "revoked")
+    log_event("WARNING", "ACCESS_TOKEN_REVOKED",
+              f"{owner} revoked their profile-access token — all shared copies are now invalid",
+              token, owner)
+    return jsonify({"status": "revoked", "has_token": False})
+
+@app.route('/api/profile-token/access', methods=['POST'])
+@require_login
+@require_csrf
+def api_profile_token_access():
+    session_token = request.cookies.get("session_token")
+    requester = SESSIONS[session_token]['user']
+    access_token = (request.json or {}).get('token', '').strip()
+
+    allowed, owner, reason = evaluate_profile_token(access_token)
+
+    if allowed:
+        log_event("INFO", "PROFILE_ACCESS_GRANTED",
+                  f"{requester} accessed {owner}'s profile with a valid access token",
+                  session_token, requester)
+        return jsonify({
+            "result":  "ALLOW",
+            "owner":   owner,
+            "profile": USERS[owner]["profile"],
+        })
+
+    # Denials: unknown/random tokens are the most suspicious.
+    level = "DANGER" if reason == "TOKEN_UNKNOWN" else "WARNING"
+    owner_label = owner or "unknown owner"
+    log_event(level, "PROFILE_ACCESS_DENIED",
+              f"{requester} was denied access to {owner_label}'s profile "
+              f"({reason}: {DENY_REASONS.get(reason, reason)})",
+              session_token, requester)
+    return jsonify({
+        "result": "DENY",
+        "owner":  owner,
+        "reason": reason,
+        "detail": DENY_REASONS.get(reason, "Access denied."),
+    }), 403
+
 @app.route('/api/events')
 @require_login
 def api_events():
@@ -324,5 +511,6 @@ if __name__ == '__main__':
     print("  URL  : http://127.0.0.1:5000")
     print("  Users: alice / password123  (admin)")
     print("         bob   / pass456      (user)")
+    print("         carol / carol789     (user)")
     print("="*55 + "\n")
     app.run(debug=True, host='0.0.0.0', port=5000)
